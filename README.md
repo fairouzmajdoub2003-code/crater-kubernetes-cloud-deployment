@@ -32,3 +32,5 @@ https://github.com/crater-invoice-inc/crater
 
 ## Current Status
 Project setup in progress — December 2026.
+- Git: 2.55.0.windows.2
+- Visual Studio Code: Installed and verified
