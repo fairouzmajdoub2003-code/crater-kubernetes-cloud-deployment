@@ -34,3 +34,12 @@ https://github.com/crater-invoice-inc/crater
 Project setup in progress — December 2026.
 - Git: 2.55.0.windows.2
 - Visual Studio Code: Installed and verified
+- ## Local Development Setup
+
+- Installed and verified Docker Desktop, Git, and Visual Studio Code.
+- Cloned the original Crater application repository.
+- Cloned the personal Kubernetes deployment repository.
+- Inspected Crater's existing Dockerfile.
+- Identified PHP 8.1, Composer, and MySQL-related PHP extensions.
+
+**Current status:** Local environment ready. Custom Docker image build is the next task.
