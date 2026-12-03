@@ -1,1 +1,34 @@
+# Crater Kubernetes Cloud Deployment
 
+## Project Overview
+This project focuses on deploying the open-source
+Crater invoicing application to a cloud-based
+Kubernetes cluster.
+
+The deployment will use Docker, Kubernetes,
+MySQL/MariaDB, Traefik, Adminer, and Portainer.
+
+Original application:
+https://github.com/crater-invoice-inc/crater
+
+## Environment Setup
+- Operating System: Windows
+- Docker Desktop: 4.98.0
+- Docker Engine: 29.9.2
+- Container platform: Linux/AMD64
+
+## Project Progress
+- [x] Docker Desktop installed and running
+- [x] Docker Engine verified using `docker version`
+- [x] GitHub repository created
+- [ ] Clone Crater source code
+- [ ] Build custom Docker image
+- [ ] Push image to Docker Hub
+- [ ] Deploy Kubernetes cluster
+- [ ] Configure database and persistent storage
+- [ ] Configure Traefik ingress and domain
+- [ ] Deploy Adminer and Portainer
+- [ ] Test the complete deployment
+
+## Current Status
+Project setup in progress — December 2026.
