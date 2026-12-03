@@ -35,6 +35,20 @@ Project setup in progress — December 2026.
 - Git: 2.55.0.windows.2
 - Visual Studio Code: Installed and verified
 - ## Local Development Setup
+- ## Local MySQL Database Setup
+
+For local testing, I created a MySQL 8.0 database using Docker.
+
+- Docker network: crater-network
+- MySQL container: crater-mysql
+- Database: crater
+- Persistent Docker volume: crater-mysql-data
+
+I verified the database by connecting to the MySQL
+container and running SHOW DATABASES;.
+
+The database will be used to test the Crater application
+before deploying it to Kubernetes.
 
 - Installed and verified Docker Desktop, Git, and Visual Studio Code.
 - Cloned the original Crater application repository.
