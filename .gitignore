@@ -1,4 +1,14 @@
+
 .env
 .env.*
 !.env.example
 *.sql
+
+# Kubernetes secrets
+k8s/*-secret.yaml
+k8s/**/*-secret.yaml
+crater-working-deployment.yaml
+
+# Local Kubernetes credentials
+.kube/
+kubeconfig*

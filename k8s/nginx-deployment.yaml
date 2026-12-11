@@ -1,0 +1,45 @@
+
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: crater-nginx
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: crater-nginx
+  template:
+    metadata:
+      labels:
+        app: crater-nginx
+    spec:
+      initContainers:
+        - name: copy-crater-public
+          image: fayrouz123mejdoub/crater-custom:v3
+          command:
+            - sh
+            - -c
+            - cp -a /var/www/public/. /shared-public/
+          volumeMounts:
+            - name: public-files
+              mountPath: /shared-public
+
+      containers:
+        - name: nginx
+          image: nginx:1.27-alpine
+          ports:
+            - containerPort: 80
+          volumeMounts:
+            - name: nginx-config
+              mountPath: /etc/nginx/conf.d/default.conf
+              subPath: default.conf
+            - name: public-files
+              mountPath: /var/www/public
+              readOnly: true
+
+      volumes:
+        - name: nginx-config
+          configMap:
+            name: crater-nginx-config
+        - name: public-files
+          emptyDir: {}

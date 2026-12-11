@@ -77,20 +77,47 @@ docker pull fayrouz123mejdoub/crater-custom:v3
 - Uploaded the custom image to Docker Hub
 - Published the project configuration on GitHub
 
-## Next Steps
+## Local Kubernetes Access
 
-The next stage is deploying the application to a cloud Kubernetes cluster.
+- Crater direct service: `http://localhost:8081`
+- Adminer direct service: `http://localhost:8082`
+- Portainer direct service: `http://localhost:9000`
+- Traefik local port-forward test: `http://127.0.0.1:18082`
 
-Planned tasks include:
+Local host routes are prepared for:
 
-- Provisioning a cloud Kubernetes cluster
-- Deploying the custom Crater image
-- Configuring MySQL with Kubernetes persistent storage
-- Deploying Adminer for database management
-- Configuring Traefik for ingress routing
-- Deploying Portainer for monitoring
-- Connecting a custom domain
-- Testing the complete cloud deployment
+- `crater.local`
+- `adminer.local`
+- `portainer.local`
+
+## Local Kubernetes Components
+
+- Crater PHP-FPM with persistent `storage` and `bootstrap/cache` volumes
+- MySQL 8.0 with persistent storage
+- Nginx serving the Crater public directory
+- Adminer database management page
+- Traefik ingress controller with Kubernetes RBAC and Ingress routes
+- Portainer CE with persistent data storage
+- Kubernetes Secrets kept out of documentation and Git
+
+## Installation Status
+
+The Crater database schema and migrations are present. The administrator login, customer, and invoice workflows are not yet verified because the browser installation password step is pending.
+
+The installer must use the existing `MYSQL_PASSWORD` value. Do not change or commit that Secret.
+
+## Cloud Deployment Preparation
+
+The [cloud preparation manifest](k8s/cloud/README.md) and [DNS/HTTPS guide](k8s/cloud/DOMAIN-DNS.md) prepare for managed Kubernetes deployment. These files do not create a cluster or paid resources.
+
+Before cloud deployment:
+
+- Complete Crater installation locally
+- Obtain and approve a custom domain
+- Create a managed Kubernetes cluster
+- Create provider-compatible Secrets and StorageClasses
+- Configure DNS for the ingress LoadBalancer
+- Install cert-manager and verify staging HTTPS
 
 ## Project Status
 
@@ -98,6 +125,16 @@ Planned tasks include:
 
 **Docker Hub image: Published**
 
-**Cloud Kubernetes deployment: In progress**
+**Local Kubernetes core deployment: Completed**
+
+**Adminer: Verified on port 8082**
+
+**Traefik: Installed and routed locally**
+
+**Portainer: Installed and direct endpoint verified**
+
+**Cloud preparation: Prepared, not provisioned**
+
+**Crater login and invoice verification: Pending installer password**
 
 DevOps Final Project — December 2026

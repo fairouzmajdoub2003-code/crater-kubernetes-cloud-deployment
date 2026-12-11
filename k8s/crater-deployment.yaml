@@ -1,0 +1,86 @@
+
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: crater
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: crater
+  template:
+    metadata:
+      labels:
+        app: crater
+    spec:
+      initContainers:
+        - name: prepare-crater-storage
+          image: fayrouz123mejdoub/crater-custom:v3
+          command:
+            - sh
+            - -c
+            - |
+              set -eu
+
+              mkdir -p /crater-runtime/storage /crater-runtime/cache
+
+              if [ -z "$(find /crater-runtime/storage -mindepth 1 -print -quit)" ]; then
+                cp -a /var/www/storage/. /crater-runtime/storage/
+              fi
+
+              if [ -z "$(find /crater-runtime/cache -mindepth 1 -print -quit)" ]; then
+                cp -a /var/www/bootstrap/cache/. /crater-runtime/cache/
+              fi
+
+              chown -R 33:33 /crater-runtime
+              find /crater-runtime -type d -exec chmod 775 {} \;
+              find /crater-runtime -type f -exec chmod 664 {} \;
+          volumeMounts:
+            - name: crater-storage
+              mountPath: /crater-runtime
+      containers:
+        - name: crater
+          image: fayrouz123mejdoub/crater-custom:v3
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 9000
+          volumeMounts:
+            - name: crater-storage
+              mountPath: /var/www/storage
+              subPath: storage
+            - name: crater-storage
+              mountPath: /var/www/bootstrap/cache
+              subPath: cache
+          env:
+            - name: APP_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: crater-secret
+                  key: APP_KEY
+            - name: APP_NAME
+              value: "Crater"
+            - name: APP_ENV
+              value: "production"
+            - name: APP_URL
+              value: "http://localhost:8081"
+            - name: APP_DEBUG
+              value: "false"
+            - name: DB_CONNECTION
+              value: "mysql"
+            - name: DB_HOST
+              value: "mysql"
+            - name: DB_PORT
+              value: "3306"
+            - name: DB_DATABASE
+              value: "crater_fresh"
+            - name: DB_USERNAME
+              value: "crater"
+            - name: DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: mysql-secret
+                  key: MYSQL_PASSWORD
+      volumes:
+        - name: crater-storage
+          persistentVolumeClaim:
+            claimName: crater-storage-pvc
