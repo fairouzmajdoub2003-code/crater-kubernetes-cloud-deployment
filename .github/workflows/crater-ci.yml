@@ -1,0 +1,93 @@
+name: Crater K3s CI and delivery
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: crater-ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  smoke:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    env:
+      K3S_VERSION: v1.37.3+k3s1
+      K3S_SHA256: 08ff1663d3e1aa392785c3d8928a33b296ccb6753037e00b490ce35a9810ec3c
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Start isolated K3s
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl -fsSL --retry 3 "https://github.com/k3s-io/k3s/releases/download/$K3S_VERSION/k3s" -o "$RUNNER_TEMP/k3s"
+          echo "$K3S_SHA256  $RUNNER_TEMP/k3s" | sha256sum --check
+          sudo install -m 0755 "$RUNNER_TEMP/k3s" /usr/local/bin/k3s
+          sudo systemd-run --unit crater-ci-k3s /usr/local/bin/k3s server --disable traefik --disable servicelb
+          for i in {1..90}; do
+            if sudo k3s kubectl get nodes -o name 2>/dev/null | grep -q '^node/'; then break; fi
+            sleep 2
+          done
+          sudo k3s kubectl wait node --all --for=condition=Ready --timeout=180s
+      - name: Test the pinned custom image, rollout and MySQL persistence
+        shell: bash
+        run: |
+          set -euo pipefail
+          k() { sudo k3s kubectl "$@"; }
+          repo=fayrouz123mejdoub/crater-custom
+          mapfile -t images < <(awk '$1=="image:" && $2 ~ /^fayrouz123mejdoub\/crater-custom:/ {print $2}' k8s/{crater,nginx}-deployment.yaml | sort -u)
+          test "${#images[@]}" -eq 1
+          image="${images[0]}"
+          [[ "$image" =~ ^fayrouz123mejdoub/crater-custom:[A-Za-z0-9._-]+$ ]]
+          digest=$(docker buildx imagetools inspect "$image" | awk '$1=="Digest:" && !seen++ {print $2}')
+          [[ "$digest" =~ ^sha256:[a-f0-9]{64}$ ]]
+          pinned="$repo@$digest"
+          umask 077
+          secrets=$(mktemp -d)
+          trap 'rm -rf "$secrets"' EXIT
+          printf 'MYSQL_ROOT_PASSWORD=%s\nMYSQL_PASSWORD=%s\n' "$(openssl rand -hex 24)" "$(openssl rand -hex 24)" > "$secrets/mysql"
+          printf 'APP_KEY=base64:%s\n' "$(openssl rand -base64 32)" > "$secrets/crater"
+          k create secret generic mysql-secret --from-env-file="$secrets/mysql"
+          k create secret generic crater-secret --from-env-file="$secrets/crater"
+          for f in k8s/{crater,mysql,nginx,adminer}-*.yaml; do
+            sed "s|$image|$pinned|g" "$f" | k apply -f -
+          done
+          for d in mysql crater crater-nginx adminer; do k rollout status "deployment/$d" --timeout=210s; done
+          for p in mysql-pvc crater-storage-pvc; do
+            test "$(k get pvc "$p" -o jsonpath='{.status.phase}')" = Bound
+          done
+          k port-forward svc/crater-nginx 18081:8081 > "$RUNNER_TEMP/crater-forward.log" 2>&1 &
+          forward=$!
+          trap 'kill "$forward" 2>/dev/null || true; rm -rf "$secrets"' EXIT
+          curl -fsS --retry 12 --retry-all-errors --retry-delay 2 --max-time 10 http://127.0.0.1:18081/api/ping | grep -q 'crater-self-hosted'
+          sql() {
+            k exec deploy/mysql -- sh -c 'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" mysql --batch --skip-column-names -uroot crater_fresh -e "$1"' sql "$1"
+          }
+          for i in {1..30}; do
+            if sql 'SELECT 1;' >/dev/null 2>&1; then break; fi
+            sleep 3
+          done
+          sql 'CREATE TABLE ci_volume_probe(id INT PRIMARY KEY); INSERT INTO ci_volume_probe VALUES (42);'
+          k delete pod -l app=mysql --wait=true
+          for i in {1..30}; do
+            if result=$(sql 'SELECT id FROM ci_volume_probe;' 2>/dev/null) && [ "$result" = 42 ]; then break; fi
+            sleep 3
+          done
+          test "${result:-}" = 42
+          mkdir -p release
+          jq -n --arg image "$pinned" --arg commit "$GITHUB_SHA" '{image:$image,commit:$commit,checks:["k3s-rollout","crater-api-ping","mysql-row-persists-after-pod-recreate"]}' > release/release.json
+      - name: Deliver the tested immutable image reference
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: crater-release
+          path: release/release.json
+          retention-days: 14
+          if-no-files-found: error
+      - name: Capture safe diagnostics
+        if: failure()
+        run: |
+          sudo k3s kubectl get pods,pvc,deploy || true
+          sudo k3s kubectl get events --sort-by=.lastTimestamp | tail -30 || true
